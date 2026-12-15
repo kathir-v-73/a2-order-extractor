@@ -1,0 +1,22 @@
+# Editable Gemini API pricing table (USD per 1M tokens)
+# Update rates here when Google changes pricing.
+currency: USD
+batch_discount_percent: 50.0
+
+models:
+  gemini-3.8-flash:
+    input_per_1m: 0.15
+    output_per_1m: 0.60
+    thinking_per_1m: 0.60
+  gemini-3.5-flash-lite:
+    input_per_1m: 0.075
+    output_per_1m: 0.30
+    thinking_per_1m: 0.30
+  gemini-3.1-pro-preview:
+    input_per_1m: 1.25
+    output_per_1m: 5.00
+    thinking_per_1m: 5.00
+  gemini-embedding-001:
+    input_per_1m: 0.02
+    output_per_1m: 0.0
+    thinking_per_1m: 0.0

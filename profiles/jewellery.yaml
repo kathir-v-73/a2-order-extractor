@@ -1,0 +1,99 @@
+name: jewellery
+client_display_name: "SMJ Jewellery"
+order_prefix: "SMJ"
+default_output_language: both
+currency: INR
+catalogue_file: seed/smj_catalogue.json
+extra_aliases_file: seed/smj_extra_aliases.csv
+glossary_max_terms: 120
+pinned_terms:
+  - Gold Ring
+  - Gold Chain
+  - Anklet
+  - Bangles
+  - Jhumka
+  - Ear Studs
+  - Necklace
+  - Thali
+  - Nose Ring
+  - Kappu
+
+fields:
+  - {key: sno, label: "S.No", type: integer, auto: true}
+  - {key: name_en, label: "Jewellery Name (English)", type: text, required: true}
+  - {key: name_ta, label: "Tamil Name", type: text}
+  - {key: name_tanglish, label: "Tanglish Name", type: text}
+  - {key: category, label: "Category", type: text}
+  - {key: qualifier, label: "Qualifier", type: text}
+  - {key: purity, label: "Purity", type: text}
+  - {key: unit, label: "Unit", type: enum, values: [pcs, g, kg, mg, pair, set]}
+  - {key: quantity, label: "Quantity", type: number}
+  - {key: individual_weight, label: "Individual Weight", type: number}
+  - {key: total_weight, label: "Total Weight", type: number, formula: "quantity*individual_weight"}
+  - {key: confidence, label: "Confidence", type: number}
+
+merge_key:
+  - catalogue_item_id_or_name_en
+  - qualifier
+  - purity
+  - unit
+  - individual_weight
+
+sum_fields:
+  - quantity
+
+sanity_ranges:
+  quantity: {min: 0, max: 100000}
+  individual_weight: {min: 0, max: 100000}
+  unit_price: {min: 0, max: 100000000}
+
+number_words:
+  oru: 1
+  onnu: 1
+  ஒரு: 1
+  ஒன்று: 1
+  rendu: 2
+  irandu: 2
+  ரெண்டு: 2
+  இரண்டு: 2
+  moonu: 3
+  moondru: 3
+  மூணு: 3
+  மூன்று: 3
+  naalu: 4
+  naanku: 4
+  நாலு: 4
+  நான்கு: 4
+  anju: 5
+  ainthu: 5
+  அஞ்சு: 5
+  ஐந்து: 5
+  aaru: 6
+  ஆறு: 6
+  ezhu: 7
+  ஏழு: 7
+  ettu: 8
+  எட்டு: 8
+  ombathu: 9
+  ஒன்பது: 9
+  pathu: 10
+  பத்து: 10
+
+unit_aliases:
+  "pc|pcs|piece|pieces|no|nos|num|எண்|எண்ணிக்கை|பீஸ்": pcs
+  "pair|pairs|jodi|ஜோடி": pair
+  "set|sets|செட்": set
+  "g|gm|gms|gram|grams|கிராம்": g
+  "kg|kgs|kilo|கிலோ": kg
+  "mg|milli|மில்லி": mg
+
+purity_aliases:
+  "22k|22ct|22|916|twenty two|irupathi rendu|இருபத்தி ரெண்டு|இருபத்திரண்டு": "22K"
+  "24k|24ct|24|999|twenty four|irupathi naalu|இருபத்தி நாலு|இருபத்தி நான்கு": "24K"
+  "18k|18ct|18|750|eighteen|pathinettu|பதினெட்டு": "18K"
+  "925|sterling": "925"
+
+examples:
+  - "Clean line: '22k gold ring 2 pcs 4g' -> name_en='Gold Ring', purity='22K', quantity=2, unit='pcs', individual_weight=4.0, bare_number=null, needs_review=false"
+  - "Bare number: 'kolusu 5' -> name_en='Anklet', quantity=null, unit=null, bare_number=5, needs_review=true"
+  - "With qualifier: 'silver kappu 925 1 pair 25g' -> name_en='Kappu', qualifier='Silver', purity='925', quantity=1, unit='pair', individual_weight=25.0, needs_review=false"

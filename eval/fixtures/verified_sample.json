@@ -1,0 +1,14 @@
+{
+  "fixture_id": "verified_sample_01",
+  "profile": "jewellery",
+  "verified": true,
+  "notes": "Verified synthetic fixture for automated recall/precision/retrieval evaluation.",
+  "pages": 1,
+  "expected_items": [
+    {"raw_line_text": "22k gold ring 2 pcs", "name_en": "Gold Ring", "quantity": 2.0, "unit": "pcs", "unit_price": null},
+    {"raw_line_text": "velli kolusu 3 pair", "name_en": "Anklet", "quantity": 3.0, "unit": "pair", "unit_price": null},
+    {"raw_line_text": "thanga chain 1 pcs", "name_en": "Gold Chain", "quantity": 1.0, "unit": "pcs", "unit_price": null},
+    {"raw_line_text": "jimikki 4 pcs", "name_en": "Jhumka", "quantity": 4.0, "unit": "pcs", "unit_price": null},
+    {"raw_line_text": "mookuthi 2 pcs", "name_en": "Nose Ring", "quantity": 2.0, "unit": "pcs", "unit_price": null}
+  ]
+}
