@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import streamlit as st
 
@@ -48,23 +50,41 @@ if default_lang not in {"both", "en", "ta"}:
 display_lang = st.segmented_control("Language", options=["both", "en", "ta"], default=default_lang, key="order_display_lang") or default_lang
 
 LANG_COLUMNS = {
-    "both": [("raw_line_text", "Raw Text"), ("name_en", "English"), ("name_ta", "Tamil"), ("name_tanglish", "Tanglish"), ("category", "Type"), ("quantity", "Quantity"), ("unit_price", "Price"), ("amount", "Total Amount")],
-    "en": [("raw_line_text", "Raw Text"), ("name_en", "English"), ("category", "Type"), ("quantity", "Quantity"), ("unit_price", "Price"), ("amount", "Total Amount")],
-    "ta": [("raw_line_text", "Raw Text"), ("name_ta", "Tamil"), ("category", "Type"), ("quantity", "Quantity"), ("unit_price", "Price"), ("amount", "Total Amount")],
+    "both": [("raw_line_text", "Raw Text"), ("extracted_number", "Extracted Number"), ("name_en", "English"), ("name_ta", "Tamil"), ("name_tanglish", "Tanglish"), ("category", "Type"), ("quantity", "Quantity"), ("unit_price", "Price"), ("amount", "Total Amount")],
+    "en": [("raw_line_text", "Raw Text"), ("extracted_number", "Extracted Number"), ("name_en", "English"), ("category", "Type"), ("quantity", "Quantity"), ("unit_price", "Price"), ("amount", "Total Amount")],
+    "ta": [("raw_line_text", "Raw Text"), ("extracted_number", "Extracted Number"), ("name_ta", "Tamil"), ("category", "Type"), ("quantity", "Quantity"), ("unit_price", "Price"), ("amount", "Total Amount")],
 }
 specs = LANG_COLUMNS.get(display_lang, LANG_COLUMNS["both"])
 visible_keys = [k for k, _ in specs]
 col_config = {
-    k: st.column_config.NumberColumn(lbl) if k in {"quantity", "unit_price", "amount"} else st.column_config.TextColumn(lbl)
+    k: st.column_config.NumberColumn(lbl) if k in {"extracted_number", "quantity", "unit_price", "amount"} else st.column_config.TextColumn(lbl)
     for k, lbl in specs
 }
 display_rows = []
 for it in items:
     d = {k: it.get(k) for k in visible_keys}
+    if d.get("extracted_number") is None:
+        if it.get("bare_number") is not None:
+            d["extracted_number"] = it.get("bare_number")
+        elif it.get("quantity") is not None:
+            d["extracted_number"] = it.get("quantity")
+        else:
+            m = re.search(r"(\d+(?:\.\d+)?)\s*$", str(it.get("raw_line_text") or ""))
+            d["extracted_number"] = float(m.group(1)) if m else None
     if d.get("amount") is None and d.get("quantity") is not None and d.get("unit_price") is not None:
         d["amount"] = round(float(d["quantity"]) * float(d["unit_price"]), 2)
     display_rows.append(d)
 st.dataframe(pd.DataFrame(display_rows) if display_rows else pd.DataFrame(columns=visible_keys), column_config=col_config, width="stretch")
+
+with st.expander("Print Options (choose columns to print)", expanded=False):
+    order_print_labels = st.multiselect(
+        "Columns to print",
+        options=[lbl for _k, lbl in specs],
+        default=[lbl for _k, lbl in specs],
+        key="order_print_cols",
+    )
+    order_bw = st.checkbox("Black & white print", value=False, key="order_print_bw")
+order_print_keys = [k for k, lbl in specs if lbl in order_print_labels]
 
 c1, c2, c3 = st.columns(3)
 with c1:
@@ -78,7 +98,7 @@ with c1:
     )
 with c2:
     if st.button(":material/print: Print Preview", key="order_print_preview"):
-        html_str = export_print_html(order["job_id"], language=order["language"])
+        html_str = export_print_html(order["job_id"], language=display_lang, bw_mode=order_bw, columns=order_print_keys or None)
         st.html(html_str, unsafe_allow_javascript=True)
 with c3:
     if order["status"] != "cancelled":

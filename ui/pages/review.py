@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import streamlit as st
 
@@ -170,6 +172,7 @@ if search_q:
 LANG_COLUMNS = {
     "both": [
         ("raw_line_text", "Raw Text"),
+        ("extracted_number", "Extracted Number"),
         ("name_en", "English"),
         ("name_ta", "Tamil"),
         ("name_tanglish", "Tanglish"),
@@ -180,6 +183,7 @@ LANG_COLUMNS = {
     ],
     "en": [
         ("raw_line_text", "Raw Text"),
+        ("extracted_number", "Extracted Number"),
         ("name_en", "English"),
         ("category", "Type"),
         ("quantity", "Quantity"),
@@ -188,6 +192,7 @@ LANG_COLUMNS = {
     ],
     "ta": [
         ("raw_line_text", "Raw Text"),
+        ("extracted_number", "Extracted Number"),
         ("name_ta", "Tamil"),
         ("category", "Type"),
         ("quantity", "Quantity"),
@@ -199,7 +204,7 @@ LANG_COLUMNS = {
 col_specs = LANG_COLUMNS.get(display_lang, LANG_COLUMNS["both"])
 visible_keys = [k for k, _lbl in col_specs]
 col_config = {
-    k: st.column_config.NumberColumn(lbl, disabled=(k == "amount")) if k in {"quantity", "unit_price", "amount"} else st.column_config.TextColumn(lbl)
+    k: st.column_config.NumberColumn(lbl, disabled=(k in {"amount", "extracted_number"})) if k in {"extracted_number", "quantity", "unit_price", "amount"} else st.column_config.TextColumn(lbl)
     for k, lbl in col_specs
 }
 
@@ -208,6 +213,14 @@ row_confs = [r.get("confidence", 0.0) for r in rows]
 display_rows = []
 for r in rows:
     row_dict = {k: r.get(k) for k in visible_keys}
+    if row_dict.get("extracted_number") is None:
+        if r.get("bare_number") is not None:
+            row_dict["extracted_number"] = r.get("bare_number")
+        elif r.get("quantity") is not None:
+            row_dict["extracted_number"] = r.get("quantity")
+        else:
+            m = re.search(r"(\d+(?:\.\d+)?)\s*$", str(r.get("raw_line_text") or ""))
+            row_dict["extracted_number"] = float(m.group(1)) if m else None
     if row_dict.get("amount") is None and row_dict.get("quantity") is not None and row_dict.get("unit_price") is not None:
         row_dict["amount"] = round(float(row_dict["quantity"]) * float(row_dict["unit_price"]), 2)
     display_rows.append(row_dict)
@@ -238,6 +251,8 @@ def _df_to_json_records(frame: pd.DataFrame, ids: list | None = None, confs: lis
         if confs is not None and idx < len(confs):
             out["confidence"] = confs[idx]
         for k, v in row.items():
+            if k == "extracted_number":
+                continue
             if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
                 out[k] = None
             elif pd.isna(v) if not isinstance(v, (list, dict)) else False:

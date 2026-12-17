@@ -11,6 +11,7 @@ from ui.api_client import (
     cancel_job,
     create_job,
     discard_job,
+    format_api_error,
     get_job,
     get_profiles,
 )
@@ -27,9 +28,21 @@ except BackendUnavailableError as exc:
     render_backend_error(exc)
     st.stop()
 
-profile_names = [p["name"] for p in profiles] or ["jewellery", "hardware"]
-default_idx = profile_names.index("jewellery") if "jewellery" in profile_names else 0
-selected_profile = st.selectbox("Business profile", profile_names, index=default_idx, key="upload_profile")
+doc_mode = st.radio(
+    "Document type",
+    ["Handwritten orders", "Supplier bills"],
+    index=0,
+    horizontal=True,
+    key="upload_doc_mode",
+)
+
+profile_names = [p["name"] for p in profiles if p.get("mode", "order") == "order"] or ["jewellery"]
+if doc_mode == "Supplier bills":
+    selected_profile = "smj_bills"
+    st.info("Mode: **SMJ Supplier Bills** (`smj_bills`) — extracts multi-column bill headers, weights, rates, totals & reconciliation.")
+else:
+    default_idx = profile_names.index("jewellery") if "jewellery" in profile_names else 0
+    selected_profile = st.selectbox("Business profile", profile_names, index=default_idx, key="upload_profile")
 prof_obj = next((p for p in profiles if p["name"] == selected_profile), {})
 
 col_a, col_b = st.columns(2)
@@ -41,7 +54,8 @@ with col_a:
         key="upload_lang",
     ) or "both"
 with col_b:
-    customer_name = st.text_input("Customer name (optional)", key="upload_customer")
+    cust_label = "Customer name override (optional)" if doc_mode == "Supplier bills" else "Customer name (optional)"
+    customer_name = st.text_input(cust_label, key="upload_customer")
 
 with st.expander("Preprocessing & merge rules", expanded=False):
     st.caption(f"Merge key: {', '.join(prof_obj.get('merge_key', []))}")
@@ -54,12 +68,15 @@ with st.expander("Preprocessing & merge rules", expanded=False):
         key="upload_bare_meaning",
     )
 
-uploaded = st.file_uploader(
-    "Upload order slip photos",
-    type=["jpg", "jpeg", "png", "webp", "heic"],
-    accept_multiple_files=True,
-    key="upload_files_widget",
-)
+st.session_state.setdefault("uploader_nonce", 0)
+with st.container(border=True):
+    st.caption("Drag & drop multiple photos anywhere inside the box below, or click **Browse files**.")
+    uploaded = st.file_uploader(
+        "Drag and drop order / bill photos",
+        type=["jpg", "jpeg", "png", "webp", "heic"],
+        accept_multiple_files=True,
+        key=f"upload_files_widget_{st.session_state['uploader_nonce']}",
+    )
 if uploaded:
     existing_keys = {(f["name"], f["hash"]) for f in st.session_state["staged_files"]}
     for uf in uploaded:
@@ -96,6 +113,7 @@ if staged:
     with hdr_r:
         if st.button("Clear all", key="clear_all_btn"):
             st.session_state["staged_files"] = []
+            st.session_state["uploader_nonce"] += 1
             st.rerun()
 
     for idx, f in enumerate(staged):
@@ -122,6 +140,7 @@ if staged:
             )
             st.session_state["active_job_id"] = resp["job_id"]
             st.session_state["staged_files"] = []
+            st.session_state["uploader_nonce"] += 1
             st.info(
                 f"Estimated tokens: {resp['estimated_tokens']} · Estimated cost: ${resp['estimated_cost']:.4f}",
                 title="Extraction started",
@@ -129,6 +148,8 @@ if staged:
             st.rerun()
         except BackendUnavailableError as exc:
             render_backend_error(exc)
+        except Exception as exc:
+            st.error(format_api_error(exc), title="Could not start extraction")
 
 
 @st.dialog("Cancel extraction?")
@@ -152,6 +173,8 @@ if active_job_id:
             job = get_job(active_job_id)
         except BackendUnavailableError as exc:
             render_backend_error(exc)
+        except Exception as exc:
+            st.error(format_api_error(exc), title="Could not start extraction")
             return
 
         if job is None:
@@ -184,8 +207,16 @@ if active_job_id:
                     st.rerun()
         elif status in {"review", "partial", "confirmed"}:
             st.session_state.pop("active_job_id", None)
-            st.switch_page("pages/review.py", query_params={"job": active_job_id})
+            st.session_state["staged_files"] = []
+            st.session_state["uploader_nonce"] += 1
+            if job.get("profile_name") == "smj_bills" or selected_profile == "smj_bills":
+                st.switch_page("pages/bills.py", query_params={"job": active_job_id})
+            else:
+                st.switch_page("pages/review.py", query_params={"job": active_job_id})
         elif status == "failed":
-            st.error(job.get("error_message") or "Extraction failed.", title="Job failed")
+            st.error(job.get("error_message") or "Extraction could not be completed. Please try again later.", title="Extraction failed")
+            if st.button("Clear & try again", key="clear_failed_job_btn"):
+                st.session_state.pop("active_job_id", None)
+                st.rerun()
 
     _poll_job()

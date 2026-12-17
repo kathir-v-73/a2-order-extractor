@@ -566,6 +566,29 @@ def execute_extraction_pipeline(
     cancel_check: Callable[[], bool] | None = None,
 ) -> ExtractionResult:
     """Execute the full LangGraph extraction pipeline and return ExtractionResult."""
+    if getattr(profile, "mode", "order") == "document":
+        from extraction_core.pipeline_bills import execute_bills_pipeline
+        from extraction_core.prompts import get_bills_prompt_version
+
+        _docs, meta = execute_bills_pipeline(
+            images=images,
+            profile=profile,
+            options=options,
+            image_names=image_names,
+            session=session,
+            gemini_client=gemini_client,
+            cancel_check=cancel_check,
+        )
+        return ExtractionResult(
+            profile_name=profile.name,
+            profile_hash=profile.profile_hash,
+            prompt_version=get_bills_prompt_version(),
+            status="completed",
+            total_tokens=meta.get("total_tokens", 0),
+            total_cost=meta.get("total_cost", 0.0),
+            cache_hits=meta.get("cache_hits", 0),
+        )
+
     settings = get_settings()
     opts = options or ExtractionOptions()
     client = gemini_client or GeminiClient(settings=settings)

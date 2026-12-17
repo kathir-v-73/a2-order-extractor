@@ -27,3 +27,7 @@ env/
 Thumbs.db
 .vscode/
 .idea/
+
+# Private customer bill photos (keep local)
+eval/fixtures/bills/*.jpg
+eval/fixtures/bills/*.jpeg

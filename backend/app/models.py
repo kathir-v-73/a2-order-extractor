@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -410,6 +411,141 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
     item_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    field: Mapped[str] = mapped_column(String(100), nullable=False)
+    old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class BillDocument(Base):
+    __tablename__ = "bill_documents"
+    __table_args__ = (
+        Index("ix_bill_documents_job_id", "job_id"),
+        Index("ix_bill_documents_doc_no", "doc_no"),
+        Index("ix_bill_documents_status", "status"),
+        MYSQL_TABLE_ARGS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    doc_uid: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False)
+    supplier_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    doc_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    doc_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    serial_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cust_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    doc_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    date_raw: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    doc_time: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    party_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    firm_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mobile: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    page_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    silver_rate: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    silver_rate_unit: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    rate_basis_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_images_json: Mapped[str] = mapped_column(LONG_TEXT_TYPE, default="[]", nullable=False)
+    duplicate_images_json: Mapped[str] = mapped_column(LONG_TEXT_TYPE, default="[]", nullable=False)
+    annotations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    overall_confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    reconciliation_status: Mapped[str] = mapped_column(String(16), default="warn", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="draft", nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+    lines: Mapped[list["BillLineRow"]] = relationship(back_populates="document", cascade="all, delete-orphan")
+    totals: Mapped["BillTotalRow | None"] = relationship(back_populates="document", cascade="all, delete-orphan", uselist=False)
+
+
+class BillLineRow(Base):
+    __tablename__ = "bill_lines"
+    __table_args__ = (
+        Index("ix_bill_lines_document_id", "document_id"),
+        Index("ix_bill_lines_image_id", "image_id"),
+        MYSQL_TABLE_ARGS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("bill_documents.id", ondelete="CASCADE"), nullable=False)
+    image_id: Mapped[int | None] = mapped_column(ForeignKey("job_images.id", ondelete="SET NULL"), nullable=True)
+    line_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    page_no: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    item_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    item_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    pcs: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    gross_wt: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    less_wt: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    net_wt: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    touch_pct: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    wastage_pct: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    effective_touch_pct: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    fine_wt: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    metal_rate: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    metal_rate_unit: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    labour_rate: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    labour_basis: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    labour_amount: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    amount: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    fine_value_rs: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    remark: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    wt_c: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
+    bag_wt_expr: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    us_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    raw_row_text: Mapped[str] = mapped_column(Text, nullable=False)
+    annotations: Mapped[str | None] = mapped_column(Text, nullable=True)
+    has_handwritten_overwrite: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    corrected: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    review_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    alt_reading: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_image: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    flags_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+
+    document: Mapped["BillDocument"] = relationship(back_populates="lines")
+
+
+class BillTotalRow(Base):
+    __tablename__ = "bill_totals"
+    __table_args__ = (
+        UniqueConstraint("document_id", name="uq_bill_totals_document_id"),
+        MYSQL_TABLE_ARGS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("bill_documents.id", ondelete="CASCADE"), nullable=False)
+    totals_json: Mapped[str] = mapped_column(LONG_TEXT_TYPE, nullable=False)
+
+    document: Mapped["BillDocument"] = relationship(back_populates="totals")
+
+
+class BillCorrection(Base):
+    __tablename__ = "bill_corrections"
+    __table_args__ = (
+        Index("ix_bill_corrections_line_id", "bill_line_id"),
+        MYSQL_TABLE_ARGS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bill_line_id: Mapped[int] = mapped_column(ForeignKey("bill_lines.id", ondelete="CASCADE"), nullable=False)
+    field_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    old_value: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    new_value: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class BillAuditLog(Base):
+    __tablename__ = "bill_audit_log"
+    __table_args__ = (
+        Index("ix_bill_audit_log_document_id", "document_id"),
+        MYSQL_TABLE_ARGS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("bill_documents.id", ondelete="CASCADE"), nullable=False)
+    bill_line_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     field: Mapped[str] = mapped_column(String(100), nullable=False)
     old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
     new_value: Mapped[str | None] = mapped_column(Text, nullable=True)

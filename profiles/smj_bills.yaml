@@ -1,0 +1,38 @@
+name: smj_bills
+client_display_name: "SMJ Jewellery — Supplier Bills"
+order_prefix: "SMJB"
+mode: document
+merge_enabled: false
+catalogue_matching: false
+default_output_language: en
+currency: INR
+glossary_max_terms: 40
+
+fields:
+  - {key: line_no, label: "Line No", type: integer, auto: true}
+  - {key: item_code, label: "Code", type: text}
+  - {key: item_name, label: "Item Name", type: text, required: true}
+  - {key: pcs, label: "Pcs", type: integer}
+  - {key: unit, label: "Unit", type: enum, values: [pcs, g]}
+  - {key: gross_wt, label: "Gross Wt (g)", type: number}
+  - {key: less_wt, label: "Less Wt (g)", type: number}
+  - {key: net_wt, label: "Net Wt (g)", type: number}
+  - {key: touch_pct, label: "Touch %", type: number}
+  - {key: wastage_pct, label: "Wastage %", type: number}
+  - {key: effective_touch_pct, label: "Effective Touch %", type: number}
+  - {key: fine_wt, label: "Fine Wt (g)", type: number}
+  - {key: metal_rate, label: "Rate (₹)", type: number}
+  - {key: labour_rate, label: "Labour Rate", type: number}
+  - {key: labour_basis, label: "Labour Basis", type: enum, values: [per_pc, per_g, per_kg]}
+  - {key: labour_amount, label: "Labour (₹)", type: number}
+  - {key: fine_value_rs, label: "Fine Value (₹)", type: number}
+  - {key: amount, label: "Amount (₹)", type: number}
+  - {key: corrected, label: "Corrected", type: text}
+
+merge_key: []
+sum_fields: [pcs, gross_wt, less_wt, net_wt, fine_wt, labour_amount, amount]
+sanity_ranges:
+  touch_pct: {min: 30, max: 100}
+  wastage_pct: {min: 0, max: 25}
+  pcs: {min: 0, max: 100000}
+  metal_rate: {min: 0.01, max: 1000000}

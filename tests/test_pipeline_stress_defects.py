@@ -103,8 +103,8 @@ def test_stress_150_lines_across_4_images_zero_lost(db_session: Session):
 
 
 def test_stress_300_lines_across_8_images_zero_lost(db_session: Session):
-    profile = load_profile("hardware")
-    client_row = db_session.scalar(select(Client).where(Client.profile_name == "hardware"))
+    profile = load_profile("jewellery")
+    client_row = db_session.scalar(select(Client).where(Client.profile_name == "jewellery"))
     # 300 lines across 8 images (38*4 + 37*4 = 300)
     counts = [38, 38, 38, 38, 37, 37, 37, 37]
     pages = []
@@ -171,13 +171,25 @@ def test_cache_hit_on_reupload_uses_zero_tokens(db_session: Session):
 # === Section 15 Defect Regression Tests (D1-D18) ===
 
 def test_defect_regressions_d1_to_d14():
-    hw = load_profile("hardware")
+    from extraction_core.profile import FieldSpec, ProjectProfile
+
+    custom = ProjectProfile(
+        name="custom_test",
+        client_display_name="Custom Test",
+        fields=[
+            FieldSpec(key="product_name", label="Product Name", type="text", required=True),
+            FieldSpec(key="unit", label="Unit", type="enum", values=["pcs", "kg", "g"]),
+            FieldSpec(key="quantity", label="Qty", type="number"),
+            FieldSpec(key="unit_price", label="Unit Price", type="number"),
+        ],
+        merge_key=["product_name", "unit", "unit_price"],
+    )
     jw = load_profile("jewellery")
 
     # D1: no silent merge when price/grade differs
-    s1 = SourceLineRef(1, 1, "a.jpg", 1, ExtractedLineSchema(line_no=1, raw_line_text="Bolt 10", product_name="Hex Bolt", unit="pcs", quantity=10, unit_price=10.0))
-    s2 = SourceLineRef(2, 2, "b.jpg", 1, ExtractedLineSchema(line_no=1, raw_line_text="Bolt 10", product_name="Hex Bolt", unit="pcs", quantity=10, unit_price=20.0))
-    merged, _ = merge_order_lines([s1, s2], hw)
+    s1 = SourceLineRef(1, 1, "a.jpg", 1, ExtractedLineSchema(line_no=1, raw_line_text="Ring 10", product_name="Ring", unit="pcs", quantity=10, unit_price=10.0))
+    s2 = SourceLineRef(2, 2, "b.jpg", 1, ExtractedLineSchema(line_no=1, raw_line_text="Ring 10", product_name="Ring", unit="pcs", quantity=10, unit_price=20.0))
+    merged, _ = merge_order_lines([s1, s2], custom)
     assert len(merged) == 2
 
     # D3: kg/mg converted properly

@@ -155,3 +155,66 @@ def build_constrained_verify_prompt(items_with_candidates: list[dict]) -> str:
         "or return 'none' if none match. Never invent a new name.\n\n"
         + "\n".join(blocks)
     )
+
+
+def get_bills_prompt_version() -> str:
+    return get_settings().bills_prompt_version
+
+
+def build_bill_extraction_prompt(profile: ProjectProfile) -> str:
+    """Build the SMJ Bills / Supplier Estimates / On-Approval Vouchers extraction prompt."""
+    return (
+        f"You are a meticulous data-entry clerk reading PHOTOS of silver-jewellery supplier bills, estimates and\n"
+        f"on-approval vouchers for {profile.client_display_name}. The page may be printed or handwritten, English\n"
+        "with occasional Tamil/other-script handwriting, photographed at an angle, possibly rotated. Reading accuracy\n"
+        "of WEIGHTS, MONEY and PIECES matters far more than item descriptions.\n\n"
+        "OUTPUT: JSON only, exactly matching the schema. Output nothing else.\n\n"
+        "STEP 1 — DOCUMENT HEADER (once per page)\n"
+        "Read the top and bottom of the page: supplier/issuer name (printed company title, header, footer brand or logo text; e.g. Rajesh Silver Pvt Ltd, Kovai Silver, Shree, AS; if only a logo, give what is legible, else null), document type (estimate_slip|bill|on_approval|estimate|issue_voucher|sales_estimate),\n"
+        "document / bill / voucher / estimate number, date (dd/mm/yyyy in date_raw and best ISO in doc_date), and the CUSTOMER\n"
+        'or PARTY: any of "Customer Name", "Party Name", "To", "Name", "M/S" (never put the customer/firm like S M J JEWELLERS into supplier_name when labeled Customer/Party/Firm/To), plus firm name, city and mobile number if\n'
+        'shown. Copy names and numbers exactly as printed (do not translate, expand or "correct" spellings). If a field is\n'
+        "not on the page return null. Also return silver rate / BHAV if printed, with its unit (per_g or per_kg).\n\n"
+        "STEP 2 — COLUMN MAP\n"
+        "Read EVERY printed column heading on the page and map each to a schema field (do NOT skip any column):\n"
+        "  item: Description | Item Name | Particulars | Item          code: Code | BCode\n"
+        "  pieces: Pcs | Pcs. | Number of Items | Qty (only when the row is a count)\n"
+        "  weights: Gross | Gr. Wt. | Grows Weight -> gross_wt ; T.Less | Less Wt | Bag Wt -> less_wt ; Wt C -> wt_c ; NWet | Net Wt | Nett. Wt. | Weight -> net_wt\n"
+        '  purity: Tunch | Touch | P -> touch_pct ; Wstg or the small number before "Hishob" -> wastage_pct ; Hishob | "a + b = c" -> effective_touch_pct\n'
+        "  fine: Pure | Fine\n"
+        "  labour rate: @LRate | Rate/gm | Making Charge per gm/pc -> labour_rate + labour_basis\n"
+        "  labour money (separate column after Fine/Rate): Labour | MC | Making Charge (rupee total) -> labour_amount\n"
+        "  metal rate & money: Rate | @ -> metal_rate ; Amount | Rupees -> amount\n"
+        '  audit: Remark -> remark ; Bag Wt expr (e.g. "1X12") -> bag_wt_expr ; US (the rightmost code/number column) -> us_code\n'
+        "CRITICAL: NEVER leave a printed numeric column null if a number is printed in that column! Populate EVERY printed column in its JSON field (gross_wt, less_wt, wt_c, net_wt, wastage_pct, effective_touch_pct, touch_pct, fine_wt, labour_rate, labour_basis, labour_amount, amount, us_code), not just in raw_row_text. Only return null if the column heading does not exist or the cell is blank.\n\n"
+        "STEP 3 — ROWS\n"
+        "Extract EVERY printed row, top to bottom, one JSON row per printed row, even if two rows have identical names\n"
+        "(identical names with different weights are different rows — never merge or skip). If an item name wraps over two\n"
+        'lines inside one row, join the lines with " / ". Ignore ticks, circles, strike-throughs and stamps for the data\n'
+        'fields but write what you see in `annotations` (e.g. "circled 9 beside name", "tick", "RECEIVED stamp").\n'
+        "If a handwritten number is written over / into a printed numeric cell, return the number you can read, set\n"
+        "has_handwritten_overwrite=true and needs_review=true.\n\n"
+        "STEP 4 — NUMBER RULES (critical)\n"
+        "1. Copy printed values exactly. NEVER calculate, estimate or correct a value; NEVER fill a blank from other\n"
+        "   columns. If gross - less does not equal net on the paper, still return the printed numbers.\n"
+        '2. Remove thousands separators ("1,318" -> 1318). Weights are grams unless the heading says kg.\n'
+        '3. In HANDWRITTEN weight cells a slash between digits is the decimal point ("95/675" = 95.675, "1344/480" = 1344.480).\n'
+        '   A slash inside an item name (e.g. "G.R. 9/12 stone") is text.\n'
+        '4. A touch written as "63.88 + 8.00 = 71.88" -> touch_pct 63.88, wastage_pct 8.00, effective_touch_pct 71.88.\n'
+        '   Where Hishob shows "12.50 | 76.50 | 64.00" for [wastage | effective | touch], map in that order; effective = touch + wastage.\n'
+        '5. A rate cell such as "5.00 PCS", "11.50 GM" or "600 KG" -> labour_rate (number) + labour_basis (per_pc | per_g | per_kg).\n'
+        '6. If one "Qty" column mixes pieces and grams without a unit, decide per row: whole numbers that add up to the\n'
+        '   footer "TOTAL PCS" are pieces (unit "pcs"); decimal quantities with 3 decimals that add up to the footer\n'
+        "   total weight are grams (unit \"g\"). State the unit per row.\n"
+        "7. Pieces (Pcs): Read ONLY inside the Pcs column (ignore circled numbers in the Item Name column!). If a printed 0 inside the Pcs column has a handwritten number written directly ABOVE, BELOW, or OVER that 0 (e.g. 14 above 0, or 57 below 0 — especially check the last/bottom row!), extract that handwritten replacement number (14 or 57), set has_handwritten_overwrite=true and needs_review=true, and note it in annotations. Only return 0 if 0 is printed with NO handwritten number above/below/over it. Blank -> null.\n"
+        "8. Unreadable or doubtful digit: give your best reading, lower confidence (<0.6), needs_review=true, and put the\n"
+        "   other candidate in alt_reading. Confidence is 0..0.99 and must never be 1.0.\n\n"
+        "STEP 5 — TOTALS\n"
+        "If a totals / footer block is visible (total row, closing balance, old balance, bhav, cash, GST, discount,\n"
+        'net amount, total pcs, total kg), read it into `totals` exactly as printed. If it is not on this page, return null\n'
+        'for totals and set page_no / page_count if the page says "Page 1 of 3" or you can infer it.\n\n'
+        "STEP 6 — SELF-CHECK BEFORE ANSWERING\n"
+        "Count the printed rows and return rows_detected. Make sure len(rows) == rows_detected. Do not add summary rows\n"
+        "(Total, Balance, S.Silver Bhav) to the rows list.\n"
+        "Return JSON only."
+    )

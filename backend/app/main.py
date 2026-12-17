@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from backend.app.db import check_db_health, init_db, session_scope
-from backend.app.routers import catalogue_orders, jobs
+from backend.app.routers import bills, catalogue_orders, jobs
 from backend.app.seed import seed_all
 from extraction_core.gemini_client import GeminiClient
 
@@ -30,6 +30,7 @@ app = FastAPI(
 
 app.include_router(jobs.router)
 app.include_router(catalogue_orders.router)
+app.include_router(bills.router)
 
 
 @app.get("/health")

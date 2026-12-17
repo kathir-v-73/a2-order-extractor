@@ -42,7 +42,6 @@ def test_convert_and_idempotent_seeding(db_session: Session, tmp_path: Path):
 
     summary1 = seed_all(db_session)
     assert summary1["smj_items"] == 112
-    assert summary1["hardware_items"] > 0
 
     smj_client = db_session.scalar(select(Client).where(Client.profile_name == "jewellery"))
     assert smj_client is not None

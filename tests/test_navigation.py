@@ -17,7 +17,7 @@ APP_PATH = str(Path(__file__).resolve().parent.parent / "ui" / "streamlit_app.py
 def mock_api():
     sample_profiles = [
         {"name": "jewellery", "client_display_name": "SMJ Jewellery", "order_prefix": "SMJ", "default_output_language": "both", "currency": "INR", "merge_key": ["catalogue_item_id_or_name_en"]},
-        {"name": "hardware", "client_display_name": "A2 Hardware Supply", "order_prefix": "A2", "default_output_language": "en", "currency": "INR", "merge_key": ["product_name"]},
+        {"name": "smj_bills", "client_display_name": "SMJ Jewellery — Supplier Bills", "order_prefix": "SMJB", "mode": "document", "default_output_language": "en", "currency": "INR", "merge_key": []},
     ]
     sample_job = {
         "job_id": "job-nav-1",
@@ -84,6 +84,7 @@ def mock_api():
         patch.object(api_client, "discard_job", return_value={"deleted": True}),
         patch.object(api_client, "cancel_job", return_value={"job_id": "job-nav-1", "status": "cancelled"}),
         patch.object(api_client, "list_orders", return_value=sample_orders),
+        patch.object(api_client, "list_bills", return_value=[]),
         patch.object(api_client, "get_order_detail", return_value=sample_order_detail),
         patch.object(api_client, "cancel_order", return_value={"id": 1, "status": "cancelled"}),
         patch.object(api_client, "get_catalogue", return_value={"items": [{"id": 1, "english_name": "Anklet", "tamil_name": "கொலுசு", "tanglish_name": "kolusu", "category": "Anklet", "verified": True, "source": "seed"}], "aliases": [{"id": 1, "catalogue_item_id": 1, "alias_text": "pavadai chain", "kind": "tanglish", "verified": False}]}),
@@ -147,7 +148,6 @@ def test_all_remaining_pages_and_back_buttons(mock_api):
     cases = [
         ("pages/orders.py", "Orders", "back_btn_Orders", "Upload & Extract"),
         ("pages/catalogue.py", "Catalogue", "back_btn_Catalogue", "Orders"),
-        ("pages/compressor.py", "Compressor Tool", "back_btn_Compressor Tool", "Upload & Extract"),
         ("pages/usage.py", "Token Usage", "back_btn_Token Usage", "Orders"),
         ("pages/settings.py", "Settings", "back_btn_Settings", "Upload & Extract"),
     ]

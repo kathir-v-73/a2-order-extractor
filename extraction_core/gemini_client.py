@@ -49,6 +49,26 @@ class GeminiCancelledError(RuntimeError):
     """Raised when cooperative cancellation is triggered during retry backoff."""
 
 
+def format_friendly_extraction_error(exc: Exception | str) -> str:
+    """Translate raw Gemini/token/network exceptions into clear, actionable user messages."""
+    raw = str(exc) or type(exc).__name__
+    low = raw.lower()
+
+    if isinstance(exc, BudgetExceededError) or "budget" in low or "token cap" in low:
+        return "Token budget limit reached. Partial results are saved where available — please try again later or increase your token cap in .env."
+    if any(k in low for k in ("api_key_invalid", "expired", "unauthenticated", "permission_denied", "401", "403", "invalid api key")):
+        return "Your Gemini API key or token has expired or is invalid. Please try again later after updating GEMINI_API_KEY in .env."
+    if any(k in low for k in ("429", "resource_exhausted", "quota", "rate limit")):
+        return "AI token quota is temporarily exhausted. Please try again later (or add backup keys in GEMINI_API_KEYS)."
+    if any(k in low for k in ("503", "504", "unavailable", "deadline_exceeded", "timeout", "timed out")):
+        return "The AI service is temporarily busy or timed out. Please try again later."
+    if any(k in low for k in ("getaddrinfo", "connection", "network", "dns", "ssl")):
+        return "Unable to connect to the AI service. Please check your internet connection and try again later."
+    if isinstance(exc, CircuitBreakerOpenError) or "circuit breaker" in low:
+        return "AI extraction is temporarily paused due to repeated service errors. Please try again later."
+    return f"Extraction could not be completed: {raw}. Please try again later."
+
+
 class GeminiClient:
     """The ONLY module in the codebase that calls the Gemini API."""
 
@@ -122,7 +142,7 @@ class GeminiClient:
             kwargs["response_schema"] = response_schema
         if "max_output_tokens" in caps:
             kwargs["max_output_tokens"] = compute_max_output_tokens(expected_lines)
-        if model == "gemini-3.8-flash" and hasattr(types, "ThinkingConfig"):
+        if ("flash" in model and "lite" not in model) and hasattr(types, "ThinkingConfig"):
             kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
         if media_resolution and "media_resolution" in caps and hasattr(types, "MediaResolution"):
             kwargs["media_resolution"] = media_resolution
@@ -275,8 +295,64 @@ class GeminiClient:
                     time.sleep(step)
                     slept += step
 
+        err_msg = str(last_err) or type(last_err).__name__
+        is_transient = isinstance(last_err, (FuturesTimeoutError, TimeoutError)) or any(
+            code in err_msg.lower() for code in ("503", "504", "unavailable", "deadline_exceeded", "timed out")
+        )
+        if is_transient and self._api_keys and image_bytes is not None:
+            fallback_pool = [
+                m
+                for m in ("gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash", self.settings.model_cheap)
+                if m and m != model
+            ]
+            for fb_model in fallback_pool:
+                if cancel_check and cancel_check():
+                    raise GeminiCancelledError("Extraction cancelled before fallback model")
+                try:
+                    fb_cfg = self._build_config(model=fb_model, response_schema=response_schema, expected_lines=expected_lines)
+                    t0 = time.perf_counter()
+                    pool = ThreadPoolExecutor(max_workers=1)
+                    try:
+                        fut = pool.submit(self._client.models.generate_content, model=fb_model, contents=contents, config=fb_cfg)
+                        resp = fut.result(timeout=timeout)
+                    finally:
+                        pool.shutdown(wait=False, cancel_futures=True)
+                    latency_ms = int((time.perf_counter() - t0) * 1000)
+                    usage = getattr(resp, "usage_metadata", None)
+                    prompt_tok = int(getattr(usage, "prompt_token_count", 0) or 0)
+                    output_tok = int(getattr(usage, "candidates_token_count", 0) or 0)
+                    thinking_tok = int(getattr(usage, "thoughts_token_count", 0) or 0)
+                    raw_text = getattr(resp, "text", "") or ""
+                    parsed = response_schema.model_validate_json(raw_text)
+                    cost = record_usage(
+                        session,
+                        job_id=job_id,
+                        image_hash=image_hash,
+                        chunk_no=chunk_no,
+                        model=fb_model,
+                        prompt_tokens=prompt_tok,
+                        output_tokens=output_tok,
+                        thinking_tokens=thinking_tok,
+                        latency_ms=latency_ms,
+                        status="ok_fallback",
+                    )
+                    self._consecutive_failures = 0
+                    logger.warning("Primary model %s failed (%s); succeeded on fallback %s", model, err_msg, fb_model)
+                    return parsed, {
+                        "prompt_tokens": prompt_tok,
+                        "output_tokens": output_tok,
+                        "thinking_tokens": thinking_tok,
+                        "cost": cost,
+                        "latency_ms": latency_ms,
+                        "raw_json": raw_text,
+                    }
+                except Exception as fb_exc:
+                    last_err = fb_exc
+                    err_msg = str(fb_exc) or type(fb_exc).__name__
+                    continue
+
         self._consecutive_failures += 1
-        raise RuntimeError(f"Gemini call failed after {max_attempts} attempts: {last_err}") from last_err
+        raise RuntimeError(f"Gemini call failed after {max_attempts} attempts: {err_msg}") from last_err
 
     def embed_texts(
         self,

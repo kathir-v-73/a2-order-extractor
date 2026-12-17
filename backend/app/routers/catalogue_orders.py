@@ -237,11 +237,19 @@ def get_usage_summary(db: Session = Depends(get_db)):
     total_images = sum(j.image_count for j in jobs) or 1
     total_hits = sum(j.cache_hits for j in jobs)
 
+    all_jobs = db.scalars(select(Job)).all()
+    total_extractions = len(all_jobs)
+    total_tokens_all = sum((l.prompt_tokens + l.output_tokens + l.thinking_tokens) for l in logs)
+    total_cost_all = round(sum(l.cost for l in logs), 6)
+
     return {
         "today_tokens": today_tokens,
         "today_cost": round(today_cost, 6),
         "month_tokens": month_tokens,
         "month_cost": round(month_cost, 6),
+        "total_extractions": total_extractions,
+        "total_tokens": total_tokens_all,
+        "total_cost": total_cost_all,
         "cache_hit_rate": round(total_hits / total_images, 4),
         "by_model": by_model,
         "top_jobs": [

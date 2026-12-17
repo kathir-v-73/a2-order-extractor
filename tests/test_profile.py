@@ -25,33 +25,31 @@ def test_load_jewellery_profile():
     assert len(profile.profile_hash) == 64
 
 
-def test_load_hardware_profile():
-    profile = load_profile("hardware")
-    assert profile.name == "hardware"
-    assert profile.client_display_name == "A2 Hardware Supply"
-    assert profile.default_output_language == "en"
-    keys = [f.key for f in profile.fields]
-    assert keys == [
-        "product_name",
-        "tamil_name",
-        "category",
-        "brand",
-        "size_spec",
-        "grade",
-        "unit",
-        "quantity",
-        "unit_price",
-        "amount",
-    ]
-    assert profile.merge_key == ["product_name", "brand", "size_spec", "grade", "unit", "unit_price"]
-    assert profile.expand_unit_aliases()["கிலோ"] == "kg"
+def test_load_dynamic_custom_profile():
+    from extraction_core.profile import FieldSpec
+
+    custom = ProjectProfile(
+        name="custom_retail",
+        client_display_name="Custom Retail Demo",
+        default_output_language="en",
+        fields=[
+            FieldSpec(key="product_name", label="Product Name", type="text", required=True),
+            FieldSpec(key="unit", label="Unit", type="enum", values=["pcs", "kg", "g"]),
+            FieldSpec(key="quantity", label="Qty", type="number"),
+            FieldSpec(key="unit_price", label="Unit Price", type="number"),
+        ],
+        merge_key=["product_name", "unit", "unit_price"],
+        unit_aliases={"கிலோ|kg": "kg"},
+    )
+    assert custom.name == "custom_retail"
+    assert custom.expand_unit_aliases()["கிலோ"] == "kg"
 
 
 def test_profile_hash_deterministic():
     p1 = load_profile("jewellery")
     p2 = load_profile("jewellery")
     assert p1.profile_hash == p2.profile_hash
-    assert p1.profile_hash != load_profile("hardware").profile_hash
+    assert p1.profile_hash != load_profile("smj_bills").profile_hash
 
 
 def test_duplicate_field_keys_rejected():

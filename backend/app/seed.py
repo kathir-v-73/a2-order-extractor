@@ -1,4 +1,4 @@
-"""Idempotent database seeding for clients, SMJ catalogue (112 items), extra aliases, and hardware."""
+"""Idempotent database seeding for clients, SMJ catalogue (112 items), and extra aliases."""
 
 from __future__ import annotations
 
@@ -180,40 +180,10 @@ def seed_smj_catalogue(session: Session, seed_dir: Path = SEED_DIR) -> tuple[int
     return item_count, extra_count
 
 
-def seed_hardware_catalogue(session: Session, seed_dir: Path = SEED_DIR) -> int:
-    """Idempotently seed A2 Hardware Supply client and catalogue items."""
-    csv_path = seed_dir / "hardware_catalogue.csv"
-    client = _upsert_client(session, name="A2 Hardware Supply", profile_name="hardware")
-    if not csv_path.exists():
-        session.commit()
-        return 0
-
-    count = 0
-    with csv_path.open("r", encoding="utf-8", newline="") as fh:
-        for row in csv.DictReader(fh):
-            _upsert_catalogue_item(
-                session=session,
-                client_id=client.id,
-                english_name=row["english_name"],
-                tamil_name=row.get("tamil_name", ""),
-                tanglish_names=row.get("tanglish_names", ""),
-                category=row.get("category", ""),
-                synonyms=row.get("synonyms", ""),
-                source="seed",
-                verified=True,
-            )
-            count += 1
-
-    session.commit()
-    return count
-
-
 def seed_all(session: Session, seed_dir: Path = SEED_DIR) -> dict[str, int]:
     """Run all idempotent seeders."""
     smj_items, smj_extra = seed_smj_catalogue(session, seed_dir=seed_dir)
-    hw_items = seed_hardware_catalogue(session, seed_dir=seed_dir)
     return {
         "smj_items": smj_items,
         "smj_extra_aliases": smj_extra,
-        "hardware_items": hw_items,
     }

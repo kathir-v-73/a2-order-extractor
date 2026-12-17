@@ -91,8 +91,28 @@ def test_learning_loop_requires_approval(smj_db):
     assert alias.verified is True
 
 
+def _make_generic_profile():
+    from extraction_core.profile import FieldSpec, ProjectProfile
+
+    return ProjectProfile(
+        name="generic_test",
+        client_display_name="Generic Test",
+        default_output_language="en",
+        fields=[
+            FieldSpec(key="product_name", label="Product Name", type="text", required=True),
+            FieldSpec(key="brand", label="Brand", type="text"),
+            FieldSpec(key="size_spec", label="Size", type="text"),
+            FieldSpec(key="grade", label="Grade", type="text"),
+            FieldSpec(key="unit", label="Unit", type="enum", values=["pcs", "kg", "g"]),
+            FieldSpec(key="quantity", label="Qty", type="number"),
+            FieldSpec(key="unit_price", label="Unit Price", type="number"),
+        ],
+        merge_key=["product_name", "brand", "size_spec", "grade", "unit", "unit_price"],
+    )
+
+
 def test_merger_same_product_different_price_stays_separate():
-    profile = load_profile("hardware")
+    profile = _make_generic_profile()
     s1 = SourceLineRef(
         extracted_line_id=1,
         image_id=1,
@@ -114,7 +134,7 @@ def test_merger_same_product_different_price_stays_separate():
 
 
 def test_merger_same_product_same_price_three_images_sums():
-    profile = load_profile("hardware")
+    profile = _make_generic_profile()
     sources = [
         SourceLineRef(
             extracted_line_id=i,
@@ -143,7 +163,7 @@ def test_merger_same_product_same_price_three_images_sums():
 
 
 def test_merger_null_vs_value_creates_suggestion():
-    profile = load_profile("hardware")
+    profile = _make_generic_profile()
     s1 = SourceLineRef(
         extracted_line_id=1,
         image_id=1,
@@ -165,7 +185,7 @@ def test_merger_null_vs_value_creates_suggestion():
 
 
 def test_merger_unit_conversion_1_2kg_plus_300g():
-    profile = load_profile("hardware")
+    profile = _make_generic_profile()
     s1 = SourceLineRef(
         extracted_line_id=1,
         image_id=1,

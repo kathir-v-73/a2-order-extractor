@@ -1,0 +1,71 @@
+{
+  "fixture_id": "smj_bills_golden_v1",
+  "profile": "smj_bills",
+  "verified": false,
+  "documents": [
+    {
+      "doc_id": "A_kovai",
+      "supplier_name": "Kovai Silver (P) Ltd",
+      "party_name": null,
+      "expected_rows": 3,
+      "expected_totals": {
+        "total_net_wt": 159.2,
+        "total_fine_wt": 159.2,
+        "total_labour": 7199.0
+      }
+    },
+    {
+      "doc_id": "B_rajesh",
+      "supplier_name": "Rajesh Silver Pvt Ltd",
+      "party_name": "MAHAMMAD JAVED",
+      "firm_name": "S M J JEWELLERS",
+      "expected_rows": 43,
+      "expected_totals": {
+        "total_gross_wt": 4568.9,
+        "total_net_wt": 3910.1,
+        "total_fine_wt": 2893.8,
+        "total_labour": 23232.0
+      }
+    },
+    {
+      "doc_id": "C_shree",
+      "supplier_name": "Shree",
+      "party_name": "MAHAMMAD JAVED",
+      "expected_rows": 12,
+      "expected_totals": {
+        "total_amount": 77398.61
+      }
+    },
+    {
+      "doc_id": "D_silar_basha",
+      "supplier_name": "M/S Silar Basha",
+      "party_name": null,
+      "expected_rows": 8,
+      "expected_totals": {
+        "total_net_wt": 2688.8,
+        "total_fine_wt": 2006.6,
+        "total_labour": 6286.63
+      }
+    },
+    {
+      "doc_id": "E_mumbai_925",
+      "supplier_name": "925 Mumbai",
+      "party_name": "SMJ (Salem)",
+      "expected_rows": 14,
+      "expected_totals": {
+        "total_net_wt": 1344.48,
+        "total_amount": 165137.0
+      }
+    },
+    {
+      "doc_id": "F_as_sales",
+      "supplier_name": "AS — Sales Estimate",
+      "party_name": "S M J JEWELLERS",
+      "expected_rows": 10,
+      "expected_totals": {
+        "total_fine_wt": 2849.0,
+        "total_labour": 7795.0
+      }
+    }
+  ]
+}

@@ -51,7 +51,7 @@ def test_health_and_auth_required(api_client: TestClient):
     ok = api_client.get("/api/v1/profiles", headers={"X-API-Key": "test-secret-key"})
     assert ok.status_code == 200
     names = [p["name"] for p in ok.json()["profiles"]]
-    assert "jewellery" in names and "hardware" in names
+    assert "jewellery" in names and "smj_bills" in names
 
 
 def test_compress_and_catalogue_endpoints(api_client: TestClient):

@@ -31,6 +31,12 @@ st.dataframe(pd.DataFrame(by_model), width="stretch")
 st.subheader("Top expensive jobs")
 st.dataframe(pd.DataFrame(usage.get("top_jobs", [])), width="stretch")
 
+st.subheader("Total Extraction Summary")
+t1, t2, t3 = st.columns(3)
+t1.metric("Total Extractions", f"{int(usage.get('total_extractions', len(usage.get('top_jobs', [])))):,}")
+t2.metric("Total Tokens", f"{int(usage.get('total_tokens', usage.get('month_tokens', 0))):,}")
+t3.metric("Total Cost", f"${float(usage.get('total_cost', usage.get('month_cost', 0.0))):.4f}")
+
 logs_df = pd.DataFrame(usage.get("recent_logs", []))
 if not logs_df.empty:
     st.download_button(

@@ -36,6 +36,9 @@ class ProjectProfile(BaseModel):
     name: str = Field(..., min_length=1)
     client_display_name: str = Field(..., min_length=1)
     order_prefix: str = Field(default="A2", min_length=1)
+    mode: Literal["order", "document"] = "order"
+    merge_enabled: bool = True
+    catalogue_matching: bool = True
     default_output_language: Literal["en", "ta", "both"] = "en"
     currency: str = "INR"
     catalogue_file: str | None = None

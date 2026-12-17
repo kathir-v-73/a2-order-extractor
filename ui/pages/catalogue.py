@@ -10,13 +10,23 @@ from ui.api_client import (
     create_alias,
     delete_alias,
     get_catalogue,
+    get_profiles,
     patch_alias,
 )
 from ui.ui_helpers import render_backend_error, render_page_chrome
 
 render_page_chrome("Catalogue", "Home > Orders > Catalogue", "pages/orders.py", back_label="Orders")
 
-profile_name = st.segmented_control("Profile", options=["jewellery", "hardware"], default="jewellery", key="cat_profile") or "jewellery"
+try:
+    order_profiles = [p["name"] for p in get_profiles() if p.get("mode", "order") == "order"] or ["jewellery"]
+except BackendUnavailableError as exc:
+    render_backend_error(exc)
+    st.stop()
+
+if len(order_profiles) > 1:
+    profile_name = st.segmented_control("Profile", options=order_profiles, default=order_profiles[0], key="cat_profile") or order_profiles[0]
+else:
+    profile_name = order_profiles[0]
 
 try:
     data = get_catalogue(profile_name)
@@ -38,12 +48,18 @@ if unverified:
             st.text(f"{al['alias_text']} ({al['kind']})")
         with c2:
             if st.button("Verify", key=f"verify_al_{al['id']}"):
-                patch_alias(al["id"], verified=True)
-                st.rerun()
+                try:
+                    patch_alias(al["id"], verified=True)
+                    st.rerun()
+                except BackendUnavailableError as exc:
+                    render_backend_error(exc)
         with c3:
             if st.button("Delete", key=f"del_al_{al['id']}"):
-                delete_alias(al["id"])
-                st.rerun()
+                try:
+                    delete_alias(al["id"])
+                    st.rerun()
+                except BackendUnavailableError as exc:
+                    render_backend_error(exc)
 
 with st.form("add_alias_form"):
     st.subheader("Add learned alias")
@@ -52,9 +68,12 @@ with st.form("add_alias_form"):
     new_alias = st.text_input("Alias text")
     submitted = st.form_submit_button("Save as alias")
     if submitted and new_alias.strip() and chosen_label in item_options:
-        create_alias(item_options[chosen_label], new_alias.strip())
-        st.toast("Alias saved.")
-        st.rerun()
+        try:
+            create_alias(item_options[chosen_label], new_alias.strip())
+            st.toast("Alias saved.")
+            st.rerun()
+        except BackendUnavailableError as exc:
+            render_backend_error(exc)
 
 st.subheader("All catalogue items")
 st.dataframe(pd.DataFrame(items), width="stretch")

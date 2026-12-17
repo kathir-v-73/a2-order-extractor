@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     embedding_dims: int = 768
     two_pass_mode: bool = False
     prompt_version: str = "v1"
+    bills_prompt_version: str = "bills_v4"
 
     # Preprocessing & Limits
     max_image_side: int = 2000

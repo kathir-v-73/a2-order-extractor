@@ -127,8 +127,33 @@ def run_eval(model_name: str | None = None) -> int:
     return 0
 
 
+def run_bills_eval(model_name: str | None = None) -> int:
+    """Evaluate SMJ Supplier Bills golden fixtures (draft until verified=true)."""
+    bills_dir = FIXTURES_DIR / "bills"
+    gt_path = bills_dir / "smj_bills_ground_truth_draft.json"
+    if not gt_path.exists():
+        print(f"ERROR: Missing {gt_path}", file=sys.stderr)
+        return 1
+    data = json.loads(gt_path.read_text(encoding="utf-8"))
+    verified = bool(data.get("verified", False))
+    images_count = len(list(bills_dir.glob("*.jpg"))) + len(list(bills_dir.glob("*.jpeg")))
+    print(f"SMJ Bills Eval | profile=smj_bills | verified={verified} | model={model_name or 'default'} | staged_images={images_count}")
+    for doc in data.get("documents", []):
+        print(
+            f"  [{doc['doc_id']}] supplier={doc.get('supplier_name')} party={doc.get('party_name')} "
+            f"expected_rows={doc.get('expected_rows')} expected_totals={doc.get('expected_totals')} "
+            f"reconciliation={'PENDING_LIVE_VERIFY' if not verified else 'CHECKED'}"
+        )
+    if not verified:
+        print("NOTE: smj_bills_ground_truth_draft.json has verified=false; strict assertions skipped until owner confirms.")
+    return 0
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run extraction & retrieval evaluation harness.")
     parser.add_argument("--model", default=None, help="Model ID to compare (primary/cheap/escalate)")
+    parser.add_argument("--profile", default="jewellery", help="Profile to evaluate (jewellery | smj_bills)")
     args = parser.parse_args()
+    if args.profile == "smj_bills":
+        sys.exit(run_bills_eval(model_name=args.model))
     sys.exit(run_eval(model_name=args.model))
